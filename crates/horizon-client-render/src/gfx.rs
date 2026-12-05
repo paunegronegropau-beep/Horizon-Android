@@ -4410,7 +4410,7 @@ impl Renderer {
         if previous.suspended {
             return Err("cannot attach a renderer while the window is suspended".into());
         }
-        let _ = previous.device.poll(wgpu::PollType::wait_indefinitely());
+        let _ = previous.device.poll(wgpu::PollType::Poll);
         previous.in_flight.clear();
         previous.release_surface();
         self.surface = previous
