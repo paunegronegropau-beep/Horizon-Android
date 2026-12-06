@@ -1473,6 +1473,12 @@ pub(crate) fn requested_device_features(
     if compatibility || (mobile && (conservative_mobile || gl)) {
         return wgpu::Features::empty();
     }
+    // Vulkan test build: on mobile Vulkan, request no optional adapter features
+    // (no shader pack, no indirect first instance). Mali-G57 lost the device
+    // when these were enabled.
+    if mobile {
+        return oit_features;
+    }
     let timer = if mobile {
         wgpu::Features::empty()
     } else {
