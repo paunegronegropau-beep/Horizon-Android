@@ -1391,6 +1391,7 @@ impl Game<'_> {
                 "gpu_stages":r.gpu_stage_times().into_iter().map(|(stage, median_ms, max_ms, samples)|
                     serde_json::json!({"stage":stage,"median_ms":median_ms,"max_ms":max_ms,"samples":samples})).collect::<Vec<_>>(),
                 "draw_calls":r.section_draw_calls,"drawn_sections":r.drawn_sections,
+                "base_vertex":r.base_vertex,"multi_draw":r.multi_draw,
                 "resident_sections":r.resident_sections(),"uploaded_bytes_total":r.uploaded_bytes,
                 "arena_bytes":arena,"section_vertex_bytes":vertices,
                 "gpu_allocated_bytes":memory.as_ref().map(|m|m.total_allocated_bytes),
