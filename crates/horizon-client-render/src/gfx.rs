@@ -5419,8 +5419,10 @@ impl Renderer {
         // Copied per frame: a page empties over a few frames, with no hitch.
         // Mobile GPUs share LPDDR bandwidth with smaller 8-32 MiB arena pages,
         // so cap per-frame compaction to avoid stalls while walking between chunks.
+        // TEST: Android per-frame compaction off, to see if its GPU copies
+        // are what make `submit` burn CPU in the Mali GL driver.
         const BUDGET: u64 = if cfg!(target_os = "android") {
-            4 << 20
+            0
         } else {
             32 << 20
         };
