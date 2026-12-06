@@ -166,6 +166,13 @@ impl Launcher {
             }
             catalog.status = "Previous Vulkan startup was interrupted. Using Vulkan compatibility; you can change Rendering mode in Settings.".into();
         }
+        if horizon_client::android_runtime::graphics_startup::take_device_lost(&home) {
+            catalog.config.renderer = crate::catalog::RendererMode::OpenGl;
+            if let Err(error) = catalog.config.save(&home) {
+                log::warn!("Could not save OpenGL fallback choice: {error}");
+            }
+            catalog.status = "The GPU driver lost Vulkan on this device. Using OpenGL ES; you can change Rendering mode in Settings.".into();
+        }
         crate::configure_input_mode(catalog.config.input_host);
         crate::device_runtime::configure(catalog.config.device);
         catalog.config.apply_experimental_to_game(&home);

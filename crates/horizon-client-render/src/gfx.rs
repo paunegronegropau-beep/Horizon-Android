@@ -2072,6 +2072,8 @@ async fn open_backend(
                     "Horizon renderer: the graphics device was lost ({reason:?}: {message})"
                 );
                 lost.store(true, std::sync::atomic::Ordering::Relaxed);
+                #[cfg(target_os = "android")]
+                crate::android_runtime::graphics_startup::mark_device_lost();
             });
             Ok(Opened {
                 instance,

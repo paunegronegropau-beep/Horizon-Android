@@ -10,6 +10,7 @@ static HOME: OnceLock<PathBuf> = OnceLock::new();
 static FILE: Mutex<()> = Mutex::new(());
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 const MARKER: &str = "vulkan-startup.pending";
+const DEVICE_LOST: &str = "vulkan-device-lost.marker";
 pub fn configure(home: PathBuf) {
     let _ = HOME.set(home);
 }
@@ -48,6 +49,21 @@ impl Startup {
 }
 pub fn begin() -> Option<Startup> {
     Startup::at(HOME.get()?)
+}
+/// Records that the Vulkan device was lost, so the next launch uses OpenGL ES.
+pub fn mark_device_lost() {
+    if let Some(home) = HOME.get() {
+        let _ = std::fs::write(home.join(DEVICE_LOST), "1");
+    }
+}
+/// Returns true once after a Vulkan device loss, clearing the record.
+pub fn take_device_lost(home: &Path) -> bool {
+    let path = home.join(DEVICE_LOST);
+    let pending = path.is_file();
+    if pending {
+        let _ = std::fs::remove_file(path);
+    }
+    pending
 }
 #[cfg(test)]
 mod tests {
