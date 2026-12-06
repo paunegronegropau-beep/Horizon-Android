@@ -6459,8 +6459,6 @@ impl Renderer {
                 || self.native.is_some()
             {
                 1
-            } else if cfg!(target_os = "android") {
-                1
             } else {
                 2
             };
