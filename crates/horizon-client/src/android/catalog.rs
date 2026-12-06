@@ -343,6 +343,11 @@ impl Config {
         } else if !self.super_perf_mode {
             settings.horizon.upload_budget_kib = 2048;
         }
+        // OpenGL ES on Mali-G57: uploads run during world load and the app stops
+        // answering. Keep each frame's upload work small on this path.
+        if matches!(self.renderer, RendererMode::OpenGl) && !self.fast_chunk_upload {
+            settings.horizon.upload_budget_kib = settings.horizon.upload_budget_kib.min(512);
+        }
         settings.horizon.cave_culling = true;
         settings.horizon.entity_culling = true;
         settings.horizon.resolution_scale = self.render_scale.percent().clamp(25, 100);
