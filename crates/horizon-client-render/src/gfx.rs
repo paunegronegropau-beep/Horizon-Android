@@ -6649,6 +6649,8 @@ impl Renderer {
             }
             let commands = crate::spans::time("encode", || encoder.finish());
             let submission = crate::spans::time("submit", || self.queue.submit([commands]));
+            #[cfg(target_os = "android")]
+            crate::spans::gl_submit_spans();
             let present = Instant::now();
             if let Some(surface_frame) = surface_frame {
                 #[cfg(target_os = "android")]

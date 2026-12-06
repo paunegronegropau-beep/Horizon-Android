@@ -113,6 +113,52 @@ pub fn thread_cpu() -> Option<Duration> {
     horizon_threads::thread_cpu()
 }
 
+/// Moves wgpu-hal's GL submit profile into this frame's spans: time per kind
+/// of GL command, with the number of calls as `n_*` entries (their `ms` field
+/// is a count, not milliseconds).
+#[cfg(target_os = "android")]
+pub fn gl_submit_spans() {
+    const NAMES: [&str; wgpu_hal::gles::SUBMIT_CATEGORIES] = [
+        "gl_draw",
+        "gl_dispatch",
+        "gl_copy",
+        "gl_query",
+        "gl_fbo",
+        "gl_state",
+        "gl_lock",
+        "gl_fence_flush",
+    ];
+    const COUNTS: [&str; wgpu_hal::gles::SUBMIT_CATEGORIES] = [
+        "n_draw",
+        "n_dispatch",
+        "n_copy",
+        "n_query",
+        "n_fbo",
+        "n_state",
+        "n_lock",
+        "n_fence_flush",
+    ];
+    let profile = wgpu_hal::gles::take_submit_profile();
+    if !enabled() {
+        return;
+    }
+    SPANS.with(|s| {
+        let mut s = s.borrow_mut();
+        for (i, (ms, calls)) in profile.into_iter().enumerate() {
+            s.push(Span {
+                name: NAMES[i],
+                ms,
+                cpu_ms: ms,
+            });
+            s.push(Span {
+                name: COUNTS[i],
+                ms: calls as f32,
+                cpu_ms: 0.0,
+            });
+        }
+    });
+}
+
 /// The frame's spans, summed by name, slowest first; clears them.
 pub fn take() -> Vec<Span> {
     let spans = SPANS.with(|s| std::mem::take(&mut *s.borrow_mut()));

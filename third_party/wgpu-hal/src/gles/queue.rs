@@ -1917,7 +1917,9 @@ impl crate::Queue for super::Queue {
         (signal_fence, signal_value): (&super::Fence, crate::FenceValue),
     ) -> Result<(), crate::DeviceError> {
         let shared = Arc::clone(&self.shared);
+        let lock_started = std::time::Instant::now();
         let gl = &shared.context.lock();
+        submit_prof_add(SUBMIT_LOCK, lock_started.elapsed());
         for cmd_buf in command_buffers.iter() {
             // The command encoder assumes a default state when encoding the command buffer.
             // Always reset the state between command_buffers to reflect this assumption. Do
@@ -1941,7 +1943,9 @@ impl crate::Queue for super::Queue {
             }
 
             for command in cmd_buf.commands.iter() {
+                let started = std::time::Instant::now();
                 unsafe { self.process(gl, command, &cmd_buf.data_bytes, &cmd_buf.queries) };
+                submit_prof_add(submit_category(command), started.elapsed());
             }
 
             if cmd_buf.label.is_some()
@@ -1954,6 +1958,7 @@ impl crate::Queue for super::Queue {
             }
         }
 
+        let fence_started = std::time::Instant::now();
         signal_fence.maintain(gl);
         signal_fence.signal(gl, signal_value)?;
 
@@ -1961,6 +1966,7 @@ impl crate::Queue for super::Queue {
         // be signaled, particularly in headless contexts. Headed contexts will
         // often flush every so often, but headless contexts may not.
         unsafe { gl.flush() };
+        submit_prof_add(SUBMIT_FENCE, fence_started.elapsed());
 
         Ok(())
     }
@@ -1988,3 +1994,53 @@ impl crate::Queue for super::Queue {
 unsafe impl Sync for super::Queue {}
 #[cfg(send_sync)]
 unsafe impl Send for super::Queue {}
+
+
+// Diagnostics for the Android performance recorder: where `submit` spends its
+// time, by kind of GL command. Read with `take_submit_profile` on the thread
+// that submitted.
+pub const SUBMIT_CATEGORIES: usize = 8;
+const SUBMIT_LOCK: usize = 6;
+const SUBMIT_FENCE: usize = 7;
+
+thread_local! {
+    static SUBMIT_PROF: std::cell::RefCell<[(std::time::Duration, u32); SUBMIT_CATEGORIES]> =
+        const { std::cell::RefCell::new([(std::time::Duration::ZERO, 0); SUBMIT_CATEGORIES]) };
+}
+
+fn submit_prof_add(index: usize, took: std::time::Duration) {
+    SUBMIT_PROF.with(|p| {
+        let mut p = p.borrow_mut();
+        p[index].0 += took;
+        p[index].1 += 1;
+    });
+}
+
+fn submit_category(command: &super::Command) -> usize {
+    use super::Command as C;
+    match command {
+        C::Draw { .. } | C::DrawIndexed { .. } | C::DrawIndirect { .. } | C::DrawIndexedIndirect { .. } => 0,
+        C::Dispatch(..) | C::DispatchIndirect { .. } => 1,
+        C::ClearBuffer { .. }
+        | C::CopyBufferToBuffer { .. }
+        | C::CopyBufferToTexture { .. }
+        | C::CopyTextureToBuffer { .. }
+        | C::CopyTextureToTexture { .. }
+        | C::CopyExternalImageToTexture { .. } => 2,
+        C::SetIndexBuffer(..) | C::BeginQuery(..) | C::EndQuery(..) | C::TimestampQuery(..) | C::CopyQueryResults { .. } => 3,
+        C::ResetFramebuffer { .. } | C::BindAttachment { .. } => 4,
+        _ => 5,
+    }
+}
+
+/// Time spent in `submit` on this thread since the last call, per category
+/// (draw, dispatch, copy, query, framebuffer, other state, context lock,
+/// fence and flush): milliseconds and number of calls. Clears the totals.
+pub fn take_submit_profile() -> [(f32, u32); SUBMIT_CATEGORIES] {
+    SUBMIT_PROF.with(|p| {
+        let mut p = p.borrow_mut();
+        let out = p.map(|(took, n)| (took.as_secs_f32() * 1000.0, n));
+        *p = [(std::time::Duration::ZERO, 0); SUBMIT_CATEGORIES];
+        out
+    })
+}

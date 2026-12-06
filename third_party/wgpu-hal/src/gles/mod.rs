@@ -95,6 +95,7 @@ mod conv;
 mod device;
 mod fence;
 mod queue;
+pub use queue::{take_submit_profile, SUBMIT_CATEGORIES};
 
 pub use fence::Fence;
 
