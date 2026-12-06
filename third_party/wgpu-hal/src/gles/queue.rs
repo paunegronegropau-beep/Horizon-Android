@@ -2025,8 +2025,7 @@ fn submit_category(command: &super::Command) -> usize {
         | C::CopyBufferToBuffer { .. }
         | C::CopyBufferToTexture { .. }
         | C::CopyTextureToBuffer { .. }
-        | C::CopyTextureToTexture { .. }
-        | C::CopyExternalImageToTexture { .. } => 2,
+        | C::CopyTextureToTexture { .. } => 2,
         C::SetIndexBuffer(..) | C::BeginQuery(..) | C::EndQuery(..) | C::TimestampQuery(..) | C::CopyQueryResults { .. } => 3,
         C::ResetFramebuffer { .. } | C::BindAttachment { .. } => 4,
         _ => 5,
